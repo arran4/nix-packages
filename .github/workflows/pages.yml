@@ -32,7 +32,7 @@ jobs:
       - name: Evaluate and render package catalogue
         run: |
           nix eval --impure --json --file site/catalogue.nix > "$RUNNER_TEMP/nix-packages.json"
-          python3 site/generate.py "$RUNNER_TEMP/nix-packages.json" public "$GITHUB_REPOSITORY"
+          python3 site/generate.py "$RUNNER_TEMP/nix-packages.json" public "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)"
       - name: Verify catalogue output
         run: |
           test -s public/index.html
