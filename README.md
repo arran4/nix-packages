@@ -1,5 +1,7 @@
 # Arran's Nix packages
 
+[Browse the searchable package catalogue](https://arran4.github.io/nix-packages/) once Pages is deployed.
+
 Nix expressions for applications developed by Arran Ubels, for Nix users on supported Linux systems. These recipes are available for general use and personal development environments.
 
 ## Get the package collection
@@ -51,3 +53,7 @@ See [update releases](https://github.com/arran4/nix-packages/releases), [Nix doc
 ## Maintainers
 
 [Pull Packager](https://arran4.github.io/pull-packager/) retrieves expressions and verifies them with native Nix builds before publishing updates.
+
+### Catalogue maintenance
+
+The Pages workflow evaluates the root Nix package set on both supported Linux architectures and renders a static catalogue. Enable Settings → Pages → Source: GitHub Actions. Pull requests produce previews; only main deploys. This does not require NUR registration.
