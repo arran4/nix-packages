@@ -1,0 +1,35 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from generate import generate
+
+class CatalogueTest(unittest.TestCase):
+    def test_platform_versions_links_and_escaping(self):
+        meta = {"version": "1.2", "description": "<script>alert(1)</script>",
+                "homepage": ["javascript:alert(1)", "https://example.org/"], "licenses": ["MIT"]}
+        data = {"x86_64-linux": {"example": meta},
+                "aarch64-linux": {"example": {**meta, "version": "1.3"}, "arm-only": meta}}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            generate(data, out, "owner/repo")
+            catalogue = json.loads((out / "packages.json").read_text())
+            self.assertEqual([p["name"] for p in catalogue], ["arm-only", "example"])
+            self.assertEqual(catalogue[1]["systems"]["aarch64-linux"]["version"], "1.3")
+            page = (out / "packages/example/index.html").read_text()
+            self.assertIn("&lt;script&gt;", page)
+            self.assertNotIn("javascript:", page)
+            self.assertIn("https://example.org/", page)
+            self.assertIn('href="../../"', page)
+            self.assertIn("nix profile install", page)
+            self.assertIn('href="packages/example/"', (out / "index.html").read_text())
+            self.assertEqual(len(ET.parse(out / "sitemap.xml").getroot()), 3)
+
+    def test_rejects_unsafe_attribute(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                generate({"x86_64-linux": {"../escape": {}}}, Path(tmp), "owner/repo")
+
+if __name__ == "__main__":
+    unittest.main()
