@@ -52,7 +52,9 @@ def generate(data, output, repository, revision):
     output.mkdir(parents=True, exist_ok=True)
     rows, catalogue, urls = [], [], [base]
     setup = f"git clone {git}.git\ncd {repo}\ngit checkout --detach {revision}"
-    provenance = f'<footer>Evaluated from <a href="{git}/tree/{revision}">{revision}</a>.</footer>'
+    provenance = (f'<footer>Evaluated from <a href="{git}/tree/{revision}">{revision}</a> using '
+                  '<a href="https://github.com/arran4/nix-packages/blob/HEAD/site/generate.py">Nix catalogue generator</a> '
+                  '(<a href="https://github.com/arran4/nix-packages#catalogue-maintenance">set up your own catalogue</a>).</footer>')
     for name, systems in sorted(packages.items()):
         route = f"packages/{name}/"
         recipe = f"{git}/blob/{revision}/packages/{name}/default.nix"

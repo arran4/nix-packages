@@ -27,6 +27,12 @@ class CatalogueTest(unittest.TestCase):
             self.assertIn("/blob/" + "a" * 40 + "/packages/example/default.nix", page)
             self.assertIn("/tree/" + "a" * 40, page)
             self.assertNotIn("/blob/main/", page)
+            for rendered in out.rglob("*.html"):
+                with self.subTest(page=rendered):
+                    content = rendered.read_text()
+                    self.assertIn('href="https://github.com/arran4/nix-packages/blob/HEAD/site/generate.py"', content)
+                    self.assertIn('href="https://github.com/arran4/nix-packages#catalogue-maintenance"', content)
+                    self.assertIn('href="https://github.com/owner/repo/tree/' + "a" * 40 + '"', content)
             self.assertTrue((out / ".nojekyll").exists())
             self.assertIn('href="sitemap.xml"', (out / "index.html").read_text())
             self.assertIn('href="packages/example/"', (out / "index.html").read_text())
