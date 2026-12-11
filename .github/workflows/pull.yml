@@ -1,25 +1,55 @@
-name: Pull package files
+name: Pull Nix expressions
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 19 * * *' # 05:00 AEST / 06:00 AEDT
+    - cron: '0 19 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pull.yml', '.pull-packaging.txtar']
 permissions:
   contents: read
+concurrency:
+  group: pull-packager
+  cancel-in-progress: false
 jobs:
   pull:
-    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || vars.PULL_PACKAGER_ENABLED == 'true') }}
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: arran4/pull-packager@v0.0.2
+      - uses: actions/checkout@v7
         with:
-          version: v0.0.2
+          persist-credentials: false
+      - uses: arran4/pull-packager@v0.0.3
+        with:
           mode: pull
-          publish-mode: stage
           target: nix
-          output: candidate
+          version: v0.0.3
+          publish-mode: stage
+      - run: test -s candidate/packages/pull-packager/default.nix
       - uses: actions/upload-artifact@v4
         with:
           name: candidate
           path: candidate/
-          if-no-files-found: ignore
+          if-no-files-found: error
+  verify:
+    needs: pull
+    uses: ./.github/workflows/verify.yml
+    with:
+      candidate: true
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: candidate
+      - uses: arran4/pull-packager@v0.0.3
+        with:
+          mode: publish
+          target: nix
+          publish-mode: commit
