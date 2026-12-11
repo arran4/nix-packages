@@ -30,6 +30,16 @@ nix profile install --impure --expr 'let pkgs = import (builtins.getFlake "githu
 
 These examples use the nix-command and flakes experimental features. For reproducibility, pin nixpkgs to a known revision in your own configuration. You can also use the expressions with your own `pkgs.callPackage` in a NixOS or Home Manager configuration.
 
+## Import the package set
+
+The root expression accepts an existing Nixpkgs package set and exposes recipes by name. For example, from the cloned repository:
+
+```sh
+nix build --impure --expr 'let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; in (import ./default.nix { inherit pkgs; }).pull-packager'
+```
+
+This package set is being prepared for the [Nix User Repository (NUR)](https://nur.nix-community.org/). It is not registered yet.
+
 ## Update or remove
 
 Pull the latest recipes using `git pull --ff-only`, then rebuild. For profile installations, use `nix profile list` to find the installed entry and `nix profile remove <entry>` before reinstalling the updated expression. Declarative installations should update through their existing configuration.

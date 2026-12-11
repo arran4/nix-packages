@@ -1,0 +1,39 @@
+name: Verify NUR package set
+on:
+  pull_request:
+    branches: [main]
+    paths: ['default.nix', 'packages/**', '.github/workflows/nur.yml']
+  push:
+    branches: [main]
+    paths: ['default.nix', 'packages/**', '.github/workflows/nur.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Evaluate package set on both supported architectures
+        run: |
+          set -euo pipefail
+          nix eval --impure --json --expr '
+            let
+              nixpkgs = builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable";
+              evaluate = system:
+                let
+                  pkgs = import nixpkgs { inherit system; };
+                  packages = import ./default.nix { inherit pkgs; };
+                in assert packages ? pull-packager;
+                  builtins.mapAttrs (name: package: {
+                    inherit (package) drvPath;
+                    description = package.meta.description or "";
+                  }) packages;
+            in {
+              x86_64-linux = evaluate "x86_64-linux";
+              aarch64-linux = evaluate "aarch64-linux";
+            }
+          ' | jq -e 'all(.[]; .["pull-packager"].drvPath | endswith(".drv"))'
