@@ -1,13 +1,5 @@
 # nix-packages
 
-**Bootstrap only — unverified; scheduled CI gated; no publication enabled.**
+Nix package expressions. Clone the repository and use nixpkgs.callPackage on packages/<name>/default.nix. This is a recipe collection, not a binary cache.
 
-Nix binary package expressions. Each packages/<name>/default.nix should be callable with nixpkgs.callPackage. Use nix-build -E 'with import <nixpkgs> {}; callPackage ./packages/<name>/default.nix {}' after reviewing. Flake integration and optional binary cache are deferred.
-
-## Synchronisation
-
-The manual Pull workflow uses [Pull Packager](https://github.com/arran4/pull-packager) once public and accessible. Edit `.pull-packaging.txtar` to list trusted producer repositories. The workflow stages files and uploads a candidate artifact, without committing or publishing. Review the candidate before enabling a permanent publishing pipeline. No changes to source repositories are needed until explicitly approved.
-
-## Verification
-
-Manual Verify workflow is a starter; native end-to-end verification and publication are tracked in Issues. The pull job is gated while private. Once public and verified, set repository Actions variable PULL_PACKAGER_ENABLED=true to activate daily 19:00 UTC (05:00 AEST / 06:00 AEDT) pulls. Manual verification remains available.
+Daily or manual retrieval uses [Pull Packager](https://arran4.github.io/pull-packager/). Candidates are built and tested in native package-manager environments before committing. Repository changes and PRs also run verification. Publication is temporarily commit-only until calendar-versioned release summaries are available.

@@ -1,15 +1,48 @@
-name: Verify package files (starter)
-on: workflow_dispatch
+name: Verify Nix expressions
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        default: false
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['packages/**', '.github/workflows/verify.yml']
+  pull_request:
+    branches: [main]
+    paths: ['packages/**', '.github/workflows/verify.yml']
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Check repository layout
-        run: test -d packages && test -f .pull-packaging.txtar
-      - name: List candidate package files
-        run: find packages -type f -print
-      - name: Native verification pending
-        run: echo 'See repository issue for native installation and publishing acceptance criteria.'
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.candidate
+        with:
+          name: candidate
+          path: candidate
+      - name: Select package tree
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          if [[ "$CANDIDATE" == true ]]; then
+            echo "PACKAGE_ROOT=candidate/packages" >> "$GITHUB_ENV"
+          else
+            echo "PACKAGE_ROOT=packages" >> "$GITHUB_ENV"
+          fi
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Build Nix expressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for recipe in "$PACKAGE_ROOT"/*/default.nix; do
+            [[ -f "$recipe" ]] || continue
+            export RECIPE="$PWD/$recipe"
+            result=$(nix build --impure --no-link --print-out-paths --expr 'let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; in pkgs.callPackage (builtins.toPath (builtins.getEnv "RECIPE")) {}')
+            if [[ "$(basename "$(dirname "$recipe")")" == pull-packager ]]; then "$result/bin/pull-packager" help; fi
+          done
