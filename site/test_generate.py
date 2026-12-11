@@ -13,7 +13,7 @@ class CatalogueTest(unittest.TestCase):
                 "aarch64-linux": {"example": {**meta, "version": "1.3"}, "arm-only": meta}}
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            generate(data, out, "owner/repo")
+            generate(data, out, "owner/repo", "a" * 40)
             catalogue = json.loads((out / "packages.json").read_text())
             self.assertEqual([p["name"] for p in catalogue], ["arm-only", "example"])
             self.assertEqual(catalogue[1]["systems"]["aarch64-linux"]["version"], "1.3")
@@ -23,13 +23,24 @@ class CatalogueTest(unittest.TestCase):
             self.assertIn("https://example.org/", page)
             self.assertIn('href="../../"', page)
             self.assertIn("nix profile install", page)
+            self.assertIn("git checkout --detach " + "a" * 40, page)
+            self.assertIn("/blob/" + "a" * 40 + "/packages/example/default.nix", page)
+            self.assertIn("/tree/" + "a" * 40, page)
+            self.assertNotIn("/blob/main/", page)
+            self.assertTrue((out / ".nojekyll").exists())
+            self.assertIn('href="sitemap.xml"', (out / "index.html").read_text())
             self.assertIn('href="packages/example/"', (out / "index.html").read_text())
             self.assertEqual(len(ET.parse(out / "sitemap.xml").getroot()), 3)
+
+    def test_rejects_invalid_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                generate({}, Path(tmp), "owner/repo", "main")
 
     def test_rejects_unsafe_attribute(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
-                generate({"x86_64-linux": {"../escape": {}}}, Path(tmp), "owner/repo")
+                generate({"x86_64-linux": {"../escape": {}}}, Path(tmp), "owner/repo", "a" * 40)
 
 if __name__ == "__main__":
     unittest.main()

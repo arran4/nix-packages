@@ -35,9 +35,11 @@ def write_page(path, title, content, root):
         encoding="utf-8",
     )
 
-def generate(data, output, repository):
+def generate(data, output, repository, revision):
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("expected owner/repository")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("expected full Git commit SHA")
     owner, repo = repository.split("/")
     base = f"https://{owner}.github.io/{repo}/"
     git = f"https://github.com/{repository}"
@@ -49,10 +51,11 @@ def generate(data, output, repository):
             packages.setdefault(name, {})[system] = meta
     output.mkdir(parents=True, exist_ok=True)
     rows, catalogue, urls = [], [], [base]
-    setup = f"git clone {git}.git\ncd {repo}"
+    setup = f"git clone {git}.git\ncd {repo}\ngit checkout --detach {revision}"
+    provenance = f'<footer>Evaluated from <a href="{git}/tree/{revision}">{revision}</a>.</footer>'
     for name, systems in sorted(packages.items()):
         route = f"packages/{name}/"
-        recipe = f"{git}/blob/main/packages/{name}/default.nix"
+        recipe = f"{git}/blob/{revision}/packages/{name}/default.nix"
         description = next((m["description"] for m in systems.values() if m["description"]), "")
         versions = ", ".join(sorted({m["version"] for m in systems.values()}))
         catalogue.append({"name": name, "description": description, "systems": systems,
@@ -69,27 +72,28 @@ def generate(data, output, repository):
         expression = ('let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; '
                       f'in (import ./default.nix {{ inherit pkgs; }})."{name}"')
         install = f"{setup}\nnix profile install --impure --expr '{expression}'"
-        content = (f'<p>{esc(description)}</p><p><a href="{recipe}">View Nix recipe</a></p>'
+        content = (f'<p>{esc(description)}</p><p><a href="{recipe}">View Nix recipe at this revision</a></p>'
                    '<table><thead><tr><th>System</th><th>Version</th><th>Licence</th><th>Homepage</th>'
                    '</tr></thead><tbody>' + "".join(details) + '</tbody></table>'
                    '<h2>Install from the local package set</h2>'
                    f'<pre>{esc(install)}</pre><p>Requires Nix with nix-command and flakes enabled. '
                    'Review the recipe and pin nixpkgs for reproducibility.</p>')
-        write_page(output / route / "index.html", name, content, "../../")
+        write_page(output / route / "index.html", name, content + provenance, "../../")
         urls.append(base + route)
     search = """<label for="search">Search packages</label><br><input id="search" type="search">
 <script defer src="search.js"></script>"""
     intro = (f'<p>Browse evaluated Nix expressions from <a href="{git}">{esc(repository)}</a>. '
              'This is a recipe catalogue, not a binary cache or a registered Nix channel.</p>'
-             '<p><a href="packages.json">JSON metadata</a> · '
-             f'<a href="{git}#readme">Installation guide</a></p>')
-    write_page(output / "index.html", "Nix packages", intro + search + "".join(rows), "./")
+             '<p><a href="packages.json">JSON metadata</a> · <a href="sitemap.xml">Sitemap</a> · '
+             f'<a href="{git}/blob/{revision}/README.md">Installation guide</a></p>')
+    write_page(output / "index.html", "Nix packages", intro + search + "".join(rows) + provenance, "./")
     (output / "search.js").write_text(
         "const q=document.querySelector('#search');q.addEventListener('input',()=>{"
         "for(const p of document.querySelectorAll('[data-package]'))"
         "p.hidden=!p.textContent.toLowerCase().includes(q.value.toLowerCase());});\n",
         encoding="utf-8")
     (output / "packages.json").write_text(json.dumps(catalogue, indent=2) + "\n", encoding="utf-8")
+    (output / ".nojekyll").touch()
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
     for url in urls:
         ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = url
@@ -100,5 +104,6 @@ if __name__ == "__main__":
     parser.add_argument("metadata", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("repository")
+    parser.add_argument("revision")
     args = parser.parse_args()
-    generate(json.loads(args.metadata.read_text(encoding="utf-8")), args.output, args.repository)
+    generate(json.loads(args.metadata.read_text(encoding="utf-8")), args.output, args.repository, args.revision)
