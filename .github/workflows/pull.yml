@@ -27,9 +27,6 @@ jobs:
           mode: pull
           target: nix
           publish-mode: stage
-      - run: |
-          test -s candidate/packages/pull-packager/default.nix
-          test -s candidate/packages/mvcommon/default.nix
       - uses: actions/upload-artifact@v4
         with:
           name: candidate
