@@ -1,12 +1,12 @@
 { stdenvNoCC, fetchurl, lib, makeWrapper, gh }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.0.14/pull-packager_0.0.14_linux_amd64.tar.gz"; sha256 = "3cdf5e6254dd7bdf4c663ff36998009836bf03d8229608ee8f9a9918abe20ec0"; };
-    aarch64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.0.14/pull-packager_0.0.14_linux_arm64.tar.gz"; sha256 = "bad6991d651e83d1606581f50db30ba469cc23df066ee8a9848928510dbf41f3"; };
+    x86_64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.3/pull-packager_0.1.3_linux_amd64.tar.gz"; sha256 = "68d2686b4d2ba720379f60eb90963983218a27694b6d2097183c4cfcb5f51c0d"; };
+    aarch64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.3/pull-packager_0.1.3_linux_arm64.tar.gz"; sha256 = "39ad396a709469e90c596c9a4fb39afc67e056cfc641853cb54c54017daad274"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "pull-packager";
-  version = "0.0.14";
+  version = "0.1.3";
   src = fetchurl assets.${stdenvNoCC.hostPlatform.system};
   sourceRoot = ".";
   dontBuild = true;
@@ -14,6 +14,8 @@ in stdenvNoCC.mkDerivation {
   installPhase = ''
     mkdir -p "$out/bin"
     install -m755 pull-packager "$out/bin/pull-packager"
+
     wrapProgram "$out/bin/pull-packager" --prefix PATH : "${lib.makeBinPath [ gh ]}"
+
   '';
 }
