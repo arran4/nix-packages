@@ -44,5 +44,8 @@ jobs:
             [[ -f "$recipe" ]] || continue
             export RECIPE="$PWD/$recipe"
             result=$(nix build --impure --no-link --print-out-paths --expr 'let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; in pkgs.callPackage (builtins.toPath (builtins.getEnv "RECIPE")) {}')
-            if [[ "$(basename "$(dirname "$recipe")")" == pull-packager ]]; then "$result/bin/pull-packager" help; fi
+            case "$(basename "$(dirname "$recipe")")" in
+              pull-packager) "$result/bin/pull-packager" help ;;
+              mvcommon) "$result/bin/mvcommon" help ;;
+            esac
           done
