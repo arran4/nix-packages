@@ -3,3 +3,7 @@ Documentation: https://arran4.github.io/pull-packager/
 -- sources.txt --
 arran4/pull-packager
 arran4/mvcommon
+arran4/flutter_google_datastore
+arran4/mlocate_explorer
+arran4/lemmy_notify
+arran4/send_to_linkwarden
