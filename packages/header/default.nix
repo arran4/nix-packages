@@ -1,12 +1,12 @@
 { stdenvNoCC, fetchurl }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.7/header_0.0.7_linux_amd64.tar.gz"; sha256 = "75a5cc792e8808587abacfec197e81442ec466ecd7556d375d1bcdb2a78fe8c4"; };
-    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.7/header_0.0.7_linux_arm64.tar.gz"; sha256 = "94ce786e025b69a89b953a55dfb36c6bd9763c86188cdda4f74fec230143bee5"; };
+    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.8/header_0.0.8_linux_amd64.tar.gz"; sha256 = "158aa02653a54be5e21d0019b1038bca67b8e1378c4f1ef8a5146493b9557792"; };
+    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.8/header_0.0.8_linux_arm64.tar.gz"; sha256 = "0850a3e0f7e54c71482bf93637713448d3cb89fa5bfc21fdfc0fbbd5f0d0a004"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "header";
-  version = "0.0.7";
+  version = "0.0.8";
   src = fetchurl assets.${stdenvNoCC.hostPlatform.system};
   sourceRoot = ".";
   dontBuild = true;
