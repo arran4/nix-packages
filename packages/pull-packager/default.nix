@@ -1,12 +1,12 @@
 { stdenvNoCC, fetchurl, lib, makeWrapper, gh }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.3/pull-packager_0.1.3_linux_amd64.tar.gz"; sha256 = "68d2686b4d2ba720379f60eb90963983218a27694b6d2097183c4cfcb5f51c0d"; };
-    aarch64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.3/pull-packager_0.1.3_linux_arm64.tar.gz"; sha256 = "39ad396a709469e90c596c9a4fb39afc67e056cfc641853cb54c54017daad274"; };
+    x86_64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.5/pull-packager_0.1.5_linux_amd64.tar.gz"; sha256 = "9888e28774b4dd47dfa7714d677edf17e55f179246f4b838e11c08d1b7cbb0ee"; };
+    aarch64-linux = { url = "https://github.com/arran4/pull-packager/releases/download/v0.1.5/pull-packager_0.1.5_linux_arm64.tar.gz"; sha256 = "f5507e124f18cc6174edf55a0205fbc31a7464683fecc1aa7abd91773cad2744"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "pull-packager";
-  version = "0.1.3";
+  version = "0.1.5";
   src = fetchurl assets.${stdenvNoCC.hostPlatform.system};
   sourceRoot = ".";
   dontBuild = true;
