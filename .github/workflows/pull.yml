@@ -6,9 +6,6 @@ on:
     paths: ['.github/workflows/pull.yml', '.github/workflows/verify.yml', '.pull-packaging.txtar']
   schedule:
     - cron: '0 19 * * *'
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pull.yml', '.pull-packaging.txtar']
 permissions:
   contents: read
 concurrency:
