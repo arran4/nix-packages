@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          nixpkgs=$(nix flake metadata --json github:NixOS/nixpkgs/nixos-unstable | jq -er .path)
+          nixpkgs=$(nix flake archive --json github:NixOS/nixpkgs/nixos-unstable | jq -er .path)
           test -d "$nixpkgs"
           echo "NIXPKGS_PATH=$nixpkgs" >> "$GITHUB_ENV"
       - name: Evaluate complete repository with NUR restrictions
