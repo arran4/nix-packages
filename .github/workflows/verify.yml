@@ -6,12 +6,9 @@ on:
         type: boolean
         default: false
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['packages/**', '.github/workflows/verify.yml']
   pull_request:
     branches: [main]
-    paths: ['packages/**', '.github/workflows/verify.yml']
+    paths: ['packages/**', 'default.nix', '.github/workflows/verify.yml', '.github/workflows/nur.yml']
 permissions:
   contents: read
 jobs:
@@ -21,27 +18,89 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         if: inputs.candidate
         with:
           name: candidate
-          path: candidate
-      - name: Select package tree
+          path: ${{ runner.temp }}/nix-candidate
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Select changed packages and prepare complete package tree
+        shell: bash
         env:
           CANDIDATE: ${{ inputs.candidate }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/nix-repository"
+          mkdir -p "$tree"
+          cp -a default.nix packages "$tree/"
+          changed="$RUNNER_TEMP/nix-changed"
+          : > "$changed"
           if [[ "$CANDIDATE" == true ]]; then
-            echo "PACKAGE_ROOT=candidate/packages" >> "$GITHUB_ENV"
+            staged="$RUNNER_TEMP/nix-candidate/packages"
+            if [[ -d "$staged" ]]; then
+              for dir in "$staged"/*/; do
+                [[ -f "$dir/default.nix" ]] || continue
+                name=$(basename "$dir")
+                if ! diff -qr "$dir" "packages/$name" >/dev/null 2>&1; then
+                  printf '%s\n' "$name" >> "$changed"
+                fi
+                mkdir -p "$tree/packages/$name"
+                cp -a "$dir/." "$tree/packages/$name/"
+              done
+            fi
+          elif [[ -n "$BASE_SHA" ]]; then
+            all=false
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                packages/*/*)
+                  name=${file#packages/}
+                  name=${name%%/*}
+                  [[ ! -f "$tree/packages/$name/default.nix" ]] || printf '%s\n' "$name" >> "$changed"
+                  ;;
+                *) all=true ;;
+              esac
+            done < <(git diff --name-only -z "$BASE_SHA" HEAD)
+            if [[ "$all" == true ]]; then
+              find "$tree/packages" -mindepth 2 -maxdepth 2 -name default.nix -printf '%h\n' | xargs -r -n1 basename >> "$changed"
+            fi
           else
-            echo "PACKAGE_ROOT=packages" >> "$GITHUB_ENV"
+            find "$tree/packages" -mindepth 2 -maxdepth 2 -name default.nix -printf '%h\n' | xargs -r -n1 basename >> "$changed"
           fi
-      - uses: cachix/install-nix-action@v32.1.0
-      - name: Build Nix expressions
+          sort -u -o "$changed" "$changed"
+          echo "NIX_TREE=$tree" >> "$GITHUB_ENV"
+          echo "NIX_CHANGED=$changed" >> "$GITHUB_ENV"
+      - name: Resolve Nixpkgs unstable once
         shell: bash
         run: |
           set -euo pipefail
-          for recipe in "$PACKAGE_ROOT"/*/default.nix; do
-            [[ -f "$recipe" ]] || continue
-            export RECIPE="$PWD/$recipe"
-            nix build --impure --no-link --print-out-paths --expr 'let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; in pkgs.callPackage (builtins.toPath (builtins.getEnv "RECIPE")) {}'
+          nixpkgs=$(nix flake metadata --json github:NixOS/nixpkgs/nixos-unstable | jq -er .path)
+          test -d "$nixpkgs"
+          echo "NIXPKGS_PATH=$nixpkgs" >> "$GITHUB_ENV"
+      - name: Evaluate complete repository with NUR restrictions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for system in x86_64-linux aarch64-linux; do
+            echo "Evaluating $system"
+            nix-env -f "$NIX_TREE" -qa '*' --meta \
+              --allowed-uris https://static.rust-lang.org \
+              --option restrict-eval true \
+              --option allow-import-from-derivation true \
+              --drv-path --show-trace \
+              -I "nixpkgs=$NIXPKGS_PATH" -I "$NIX_TREE" \
+              --arg pkgs "import <nixpkgs> { system = \"$system\"; }" \
+              --json | jq -e 'type == "object"'
           done
+      - name: Build changed packages against the resolved unstable revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            nix-build "$NIX_TREE/default.nix" --no-out-link \
+              -I "nixpkgs=$NIXPKGS_PATH" \
+              --arg pkgs 'import <nixpkgs> {}' \
+              -A "$name"
+          done < "$NIX_CHANGED"
