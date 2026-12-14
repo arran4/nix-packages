@@ -38,6 +38,25 @@ class CatalogueTest(unittest.TestCase):
             self.assertIn('href="packages/example/"', (out / "index.html").read_text())
             self.assertEqual(len(ET.parse(out / "sitemap.xml").getroot()), 3)
 
+    def test_broken_unsupported_and_provenance(self):
+        meta = {"version": "1.0", "description": "Example", "homepage": "",
+                "licenses": ["GPL-3.0-only"], "sourceProvenance": ["binaryNativeCode"],
+                "available": True, "broken": True}
+        data = {"x86_64-linux": {"demo": meta},
+                "aarch64-linux": {"demo": {**meta, "available": False, "broken": False}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            generate(data, out, "owner/repo", "a" * 40)
+            page = (out / "packages/demo/index.html").read_text()
+            self.assertIn("binaryNativeCode", page)
+            self.assertIn("GPL-3.0-only", page)
+            self.assertIn("Broken", page)
+            self.assertIn("Unsupported", page)
+            self.assertNotIn("nix profile install", page)
+            catalogue = json.loads((out / "packages.json").read_text())
+            self.assertTrue(catalogue[0]["systems"]["x86_64-linux"]["broken"])
+            self.assertFalse(catalogue[0]["systems"]["aarch64-linux"]["available"])
+
     def test_rejects_invalid_revision(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
