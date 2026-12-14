@@ -57,3 +57,9 @@ See [update releases](https://github.com/arran4/nix-packages/releases), [Nix doc
 ### Catalogue maintenance
 
 The Pages workflow evaluates the root Nix package set on both supported Linux architectures and renders a static catalogue. Enable Settings → Pages → Source: GitHub Actions. Pull requests produce previews; only main deploys. This does not require NUR registration.
+
+## Licensing and automation
+
+The original packaging expressions, catalogue and repository infrastructure are licensed under the [MIT licence](LICENSE). The applications and their release binaries retain their respective upstream licences, recorded in Nix package metadata. Generated template material is covered by Pull Packager's separate MIT template grant; preserve third-party notices where applicable.
+
+Pull Packager deterministically generates and retrieves release-based recipes. GitHub Actions evaluates and builds changed packages on supported systems. Successful verified candidates may be published automatically under the configured receiver policy; failed candidates require review. AI assistance has been used in developing packaging tools, recipes, workflows and documentation, with maintainer review of changes. Automated checks are not a claim that every update received individual manual review. Initial NUR registration requires separate maintainer approval.
