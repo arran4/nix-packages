@@ -8,12 +8,33 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['packages/**', 'default.nix', '.github/workflows/verify.yml', '.github/workflows/nur.yml']
+    paths: ['packages/**', 'default.nix', '.github/workflows/verify.yml', '.pull-packaging.txtar']
 permissions:
   contents: read
 jobs:
-  verify:
+  resolve:
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+    steps:
+      - id: revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git ls-remote https://github.com/NixOS/nixpkgs.git refs/heads/nixos-unstable | cut -f1)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,20 +92,22 @@ jobs:
           sort -u -o "$changed" "$changed"
           echo "NIX_TREE=$tree" >> "$GITHUB_ENV"
           echo "NIX_CHANGED=$changed" >> "$GITHUB_ENV"
-      - name: Resolve Nixpkgs unstable once
+      - name: Materialize the resolved Nixpkgs revision
         shell: bash
+        env:
+          NIXPKGS_REVISION: ${{ needs.resolve.outputs.revision }}
         run: |
           set -euo pipefail
-          nixpkgs=$(nix flake archive --json github:NixOS/nixpkgs/nixos-unstable | jq -er .path)
+          nixpkgs=$(nix flake archive --json "github:NixOS/nixpkgs/$NIXPKGS_REVISION" | jq -er .path)
           test -d "$nixpkgs"
           echo "NIXPKGS_PATH=$nixpkgs" >> "$GITHUB_ENV"
       - name: Evaluate complete repository with NUR restrictions
         shell: bash
         run: |
           set -euo pipefail
-          for system in x86_64-linux aarch64-linux; do
-            echo "Evaluating $system"
-            nix-env -f "$NIX_TREE" -qa '*' --meta \
+          system='${{ matrix.system }}'
+          echo "Evaluating $system"
+          nix-env -f "$NIX_TREE" -qa '*' --meta \
               --allowed-uris https://static.rust-lang.org \
               --option restrict-eval true \
               --option allow-import-from-derivation true \
@@ -92,13 +115,58 @@ jobs:
               -I "nixpkgs=$NIXPKGS_PATH" -I "$NIX_TREE" \
               --arg pkgs "import <nixpkgs> { system = \"$system\"; }" \
               --json | jq -e 'type == "object"'
-          done
+      - name: Native syntax and lint checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/nix-lint.sh" <<'LINT'
+          set -euo pipefail
+          lint() {
+            local file="$1"
+            nix-instantiate --parse "$file" >/dev/null
+            nixfmt --check "$file" || echo "::warning::nixfmt: $file needs formatting"
+            statix check "$file" || echo "::warning::statix findings in $file"
+            deadnix --fail "$file" || echo "::warning::deadnix findings in $file"
+          }
+          lint "$NIX_TREE/default.nix"
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            while IFS= read -r -d '' file; do
+              lint "$file"
+            done < <(find "$NIX_TREE/packages/$name" -type f -name '*.nix' -print0)
+          done < "$NIX_CHANGED"
+          LINT
+          nix-shell -I "nixpkgs=$NIXPKGS_PATH" -p nixfmt statix deadnix --run 'bash "$RUNNER_TEMP/nix-lint.sh"'
+      - name: Inspect package eligibility without relaxing build policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix-instantiate --eval --strict --json --option restrict-eval true \
+            -I "nixpkgs=$NIXPKGS_PATH" -I "repo=$NIX_TREE" \
+            --expr 'let
+              pkgs = import <nixpkgs> { config = { allowBroken = true; allowUnsupportedSystem = true; }; };
+              packages = import <repo> { inherit pkgs; };
+            in builtins.mapAttrs (_: p: {
+              broken = p.meta.broken or false;
+              available = pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform p;
+            }) packages' > "$RUNNER_TEMP/nix-eligibility.json"
       - name: Build changed packages against the resolved unstable revision
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
         shell: bash
         run: |
           set -euo pipefail
           while IFS= read -r name; do
             [[ -n "$name" ]] || continue
+            status=$(jq -er --arg name "$name" '.[$name] | if . == null then "missing" elif .available == false then "unsupported" elif .broken then "broken" else "build" end' "$RUNNER_TEMP/nix-eligibility.json")
+            case "$status" in
+              unsupported) echo "Skipping unsupported system: $name"; continue ;;
+              broken)
+                echo "::warning::Explicitly broken package: $name"
+                if [[ "$CANDIDATE" == true ]]; then exit 1; fi
+                continue ;;
+              missing) echo "::error::Missing package export: $name"; exit 1 ;;
+            esac
             nix-build "$NIX_TREE/default.nix" --no-out-link \
               -I "nixpkgs=$NIXPKGS_PATH" \
               --arg pkgs 'import <nixpkgs> {}' \
