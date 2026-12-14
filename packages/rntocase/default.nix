@@ -1,13 +1,16 @@
-{ stdenvNoCC, fetchurl }:
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Arran Ubels (original packaging template material)
+# Licence notice: https://github.com/arran4/pull-packager/blob/main/defaults/LICENSE
+{ stdenvNoCC, fetchurl, lib }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.5/rntocase_0.3.5_linux_amd64.tar.gz"; sha256 = "22825c79c432ab0caa80fe768fcad8a44615ce3672630ef9851a51f7b83191bf"; };
-    aarch64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.5/rntocase_0.3.5_linux_arm64.tar.gz"; sha256 = "97eb55f28bcca519b02bf03bce3272d3e720ebe0b7fafe0f24e96a893d56dfaf"; };
+    x86_64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.6/rntocase_0.3.6_linux_amd64.tar.gz"; sha256 = "c72db0e872a2e776796ced91e3a9a69c927d11110d4043f8e3345baca7a63d84"; };
+    aarch64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.6/rntocase_0.3.6_linux_arm64.tar.gz"; sha256 = "d3997d65adde1af8caa1e288e01aa5625243ff0433571d6d105daddf315dc8ad"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "rntocase";
-  version = "0.3.5";
-  src = fetchurl assets.${stdenvNoCC.hostPlatform.system};
+  version = "0.3.6";
+  src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;
   installPhase = ''
@@ -15,4 +18,13 @@ in stdenvNoCC.mkDerivation {
     install -m755 rntocase "$out/bin/rntocase"
 
   '';
+  meta = {
+    description = "Some utilities to rename files, to upper, lower, title, camel, kebab, darwin case and many more";
+    homepage = "https://github.com/arran4/rntocase";
+    license = lib.getLicenseFromSpdxIdOr "GPL-3.0-only" (throw "Unknown SPDX license; provide an explicit Nix license override");
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = builtins.attrNames assets;
+    mainProgram = "rntocase";
+  };
 }
+

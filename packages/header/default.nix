@@ -1,13 +1,16 @@
-{ stdenvNoCC, fetchurl }:
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Arran Ubels (original packaging template material)
+# Licence notice: https://github.com/arran4/pull-packager/blob/main/defaults/LICENSE
+{ stdenvNoCC, fetchurl, lib }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.8/header_0.0.8_linux_amd64.tar.gz"; sha256 = "158aa02653a54be5e21d0019b1038bca67b8e1378c4f1ef8a5146493b9557792"; };
-    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.8/header_0.0.8_linux_arm64.tar.gz"; sha256 = "0850a3e0f7e54c71482bf93637713448d3cb89fa5bfc21fdfc0fbbd5f0d0a004"; };
+    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.9/header_0.0.9_linux_amd64.tar.gz"; sha256 = "c45a6f0b1ca0215c0277d81d763db4253c68832ac479c87fe97cd82ece22e9c4"; };
+    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.9/header_0.0.9_linux_arm64.tar.gz"; sha256 = "80c2438961c8cf580ac7e63bf2ee842048b74db7238e00b2b66dc09ce2607f65"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "header";
-  version = "0.0.8";
-  src = fetchurl assets.${stdenvNoCC.hostPlatform.system};
+  version = "0.0.9";
+  src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;
   installPhase = ''
@@ -15,4 +18,13 @@ in stdenvNoCC.mkDerivation {
     install -m755 header "$out/bin/header"
 
   '';
+  meta = {
+    description = "Go CLI and library for extracting, validating, editing and visualizing website metadata, including Open Graph, Twitter Cards, JSON-LD and App Links.";
+    homepage = "https://arran4.github.io/header/";
+    license = lib.getLicenseFromSpdxIdOr "MIT" (throw "Unknown SPDX license; provide an explicit Nix license override");
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = builtins.attrNames assets;
+    mainProgram = "header";
+  };
 }
+
