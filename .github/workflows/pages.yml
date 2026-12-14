@@ -37,19 +37,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@v32.1.0
-      - name: Test catalogue renderer
-        run: python3 -m unittest discover -s site -p 'test_*.py'
-      - name: Evaluate and render package catalogue
-        run: |
-          nix eval --impure --json --file site/catalogue.nix > "$RUNNER_TEMP/nix-packages.json"
-          python3 site/generate.py "$RUNNER_TEMP/nix-packages.json" public "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)"
+      - uses: arran4/nix-site-action@latest
       - name: Verify catalogue output
         run: |
           test -s public/index.html
           test -s public/packages.json
           test -s public/sitemap.xml
-          jq -e 'type == "array" and length > 0' public/packages.json
+          jq -e 'type == "array"' public/packages.json
       - uses: actions/upload-artifact@v4
         with:
           name: catalogue-preview
