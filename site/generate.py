@@ -35,6 +35,15 @@ def write_page(path, title, content, root):
         encoding="utf-8",
     )
 
+def platform_status(meta):
+    if meta.get("available") is False:
+        return "Unsupported"
+    if meta.get("broken") is True:
+        return "Broken"
+    if meta.get("available") is True:
+        return "Supported"
+    return "Platform not declared"
+
 def generate(data, output, repository, revision):
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("expected owner/repository")
@@ -63,29 +72,39 @@ def generate(data, output, repository, revision):
         catalogue.append({"name": name, "description": description, "systems": systems,
                           "recipe": recipe, "url": route})
         rows.append(f'<article data-package><h2><a href="{route}">{esc(name)}</a></h2>'
-                    f'<p>{esc(description)}</p><p>{esc(versions)} · {esc(", ".join(systems))}</p></article>')
+                    f'<p>{esc(description)}</p><p>{esc(versions)} · '
+                    f'{esc(", ".join(f"{system}: {platform_status(meta)}" for system, meta in systems.items()))}</p></article>')
         details = []
         for system, meta in systems.items():
             homes = meta["homepage"] if isinstance(meta["homepage"], list) else [meta["homepage"]]
             links = " ".join(f'<a href="{esc(u)}">{esc(u)}</a>' for u in homes if safe_url(u))
             details.append(f'<tr><td>{esc(system)}</td><td>{esc(meta["version"])}</td>'
-                           f'<td>{esc(", ".join(meta["licenses"]))}</td><td>{links}</td></tr>')
+                           f'<td>{esc(", ".join(meta["licenses"]) or "Not declared")}</td>'
+                           f'<td>{esc(", ".join(meta.get("sourceProvenance", [])) or "Not declared")}</td>'
+                           f'<td>{esc(platform_status(meta))}</td><td>{links}</td></tr>')
         # Quoted Nix attribute names support hyphens, dots and other accepted characters.
         expression = ('let pkgs = import (builtins.getFlake "github:NixOS/nixpkgs/nixos-unstable") {}; '
                       f'in (import ./default.nix {{ inherit pkgs; }})."{name}"')
         install = f"{setup}\nnix profile install --impure --expr '{expression}'"
+        eligible = [system for system, meta in systems.items()
+                    if platform_status(meta) in ("Supported", "Platform not declared")]
+        installation = ('<h2>Install from the local package set</h2>'
+                        f'<p>Only consider these evaluated systems: {esc(", ".join(eligible))}. '
+                        'A system with undeclared platform metadata needs verification.</p>'
+                        f'<pre>{esc(install)}</pre><p>Requires Nix with nix-command and flakes enabled. '
+                        'Review the recipe and pin nixpkgs for reproducibility.</p>') if eligible else ('<p>No ordinary installation command is provided: all evaluated systems are broken or unsupported.</p>')
         content = (f'<p>{esc(description)}</p><p><a href="{recipe}">View Nix recipe at this revision</a></p>'
-                   '<table><thead><tr><th>System</th><th>Version</th><th>Licence</th><th>Homepage</th>'
+                   '<table><thead><tr><th>System</th><th>Version</th><th>Application licence</th><th>Source provenance</th><th>Status</th><th>Homepage</th>'
                    '</tr></thead><tbody>' + "".join(details) + '</tbody></table>'
-                   '<h2>Install from the local package set</h2>'
-                   f'<pre>{esc(install)}</pre><p>Requires Nix with nix-command and flakes enabled. '
-                   'Review the recipe and pin nixpkgs for reproducibility.</p>')
+                   + installation)
         write_page(output / route / "index.html", name, content + provenance, "../../")
         urls.append(base + route)
     search = """<label for="search">Search packages</label><br><input id="search" type="search">
 <script defer src="search.js"></script>"""
     intro = (f'<p>Browse evaluated Nix expressions from <a href="{git}">{esc(repository)}</a>. '
-             'This is a recipe catalogue, not a binary cache or a registered Nix channel.</p>'
+             'This is a recipe catalogue, not a binary cache or a registered Nix channel. '
+             'Platform status and provenance come from evaluated package metadata; supported is not a guarantee of a successful build. '
+             'Recipes are retrieved automatically and changes to the tooling are maintainer-reviewed. See the repository README for details.</p>'
              '<p><a href="packages.json">JSON metadata</a> · <a href="sitemap.xml">Sitemap</a> · '
              f'<a href="{git}/blob/{revision}/README.md">Installation guide</a></p>')
     write_page(output / "index.html", "Nix packages", intro + search + "".join(rows) + provenance, "./")
