@@ -56,7 +56,7 @@ See [update releases](https://github.com/arran4/nix-packages/releases), [Nix doc
 
 ### Catalogue maintenance
 
-The Pages workflow evaluates the root Nix package set on both supported Linux architectures and renders a static catalogue. Enable Settings → Pages → Source: GitHub Actions. Pull requests produce previews; only main deploys. This does not require NUR registration.
+The Pages workflow uses [nix-site-action](https://github.com/arran4/nix-site-action) to evaluate the root Nix package set on both supported Linux architectures and render a static catalogue. Enable Settings → Pages → Source: GitHub Actions. Pull requests produce previews; only main deploys. This does not require NUR registration.
 
 ## Licensing and automation
 
