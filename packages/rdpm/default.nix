@@ -1,12 +1,12 @@
 { stdenvNoCC, fetchurl, lib, makeWrapper, git, coreutils }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/rdpm/releases/download/v0.2.2/rdpm_0.2.2_linux_amd64.tar.gz"; sha256 = "d77b61ddff905a48c826838540f7fe890b5bbc0ad382675211d451fdb44adea4"; };
-    aarch64-linux = { url = "https://github.com/arran4/rdpm/releases/download/v0.2.2/rdpm_0.2.2_linux_arm64.tar.gz"; sha256 = "aadcd0001ac14dc70f7fee1419d15e142db0c3cbb275825877ba3ca03a18b680"; };
+    x86_64-linux = { url = "https://github.com/arran4/rdpm/releases/download/v0.2.3/rdpm_0.2.3_linux_amd64.tar.gz"; sha256 = "5abe53f15682be6f999336bab2042c75e01fa229d4f043bcbcf42712745d8b82"; };
+    aarch64-linux = { url = "https://github.com/arran4/rdpm/releases/download/v0.2.3/rdpm_0.2.3_linux_arm64.tar.gz"; sha256 = "e41d4314efc3aeebe22fc95c1fde8a06e87f0c2b1fba24da6d4a323142c388c5"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "rdpm";
-  version = "0.2.2";
+  version = "0.2.3";
   src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;
