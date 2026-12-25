@@ -4,12 +4,12 @@
 { stdenvNoCC, fetchurl, lib }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/g2/releases/download/v0.0.113/g2_0.0.113_linux_amd64.tar.gz"; sha256 = "000270d1388e9120a8754c02ea471b9a66ff855f5e48e1e0ca974a887b229e7b"; };
-    aarch64-linux = { url = "https://github.com/arran4/g2/releases/download/v0.0.113/g2_0.0.113_linux_arm64.tar.gz"; sha256 = "531da275b5d060f00450f6d6115e13e9059c7056e36abaff5694cd116f076188"; };
+    x86_64-linux = { url = "https://github.com/arran4/g2/releases/download/v0.0.114/g2_0.0.114_linux_amd64.tar.gz"; sha256 = "589c9cdc7c3a548bdb9d0f8ed3977b68c144737c802546080f9441f944114e43"; };
+    aarch64-linux = { url = "https://github.com/arran4/g2/releases/download/v0.0.114/g2_0.0.114_linux_arm64.tar.gz"; sha256 = "18a1a246d7a9412f71d42a302834908d7c68537c154784b51f12708551205aba"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "g2";
-  version = "0.0.113";
+  version = "0.0.114";
   src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;
