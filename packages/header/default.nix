@@ -4,12 +4,12 @@
 { stdenvNoCC, fetchurl, lib }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.9/header_0.0.9_linux_amd64.tar.gz"; sha256 = "c45a6f0b1ca0215c0277d81d763db4253c68832ac479c87fe97cd82ece22e9c4"; };
-    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.9/header_0.0.9_linux_arm64.tar.gz"; sha256 = "80c2438961c8cf580ac7e63bf2ee842048b74db7238e00b2b66dc09ce2607f65"; };
+    x86_64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.10/header_0.0.10_linux_amd64.tar.gz"; sha256 = "ad787babbd7efe21a2cc7df620e517d499bba8b78655b4ecc6d38b559da16f8f"; };
+    aarch64-linux = { url = "https://github.com/arran4/header/releases/download/v0.0.10/header_0.0.10_linux_arm64.tar.gz"; sha256 = "566e5b0c056e498e695c6559c7dd6ef9c2bfc952913ba8df3920eaf19ce99f38"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "header";
-  version = "0.0.9";
+  version = "0.0.10";
   src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;

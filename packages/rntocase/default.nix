@@ -4,12 +4,12 @@
 { stdenvNoCC, fetchurl, lib }:
 let
   assets = {
-    x86_64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.6/rntocase_0.3.6_linux_amd64.tar.gz"; sha256 = "c72db0e872a2e776796ced91e3a9a69c927d11110d4043f8e3345baca7a63d84"; };
-    aarch64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.6/rntocase_0.3.6_linux_arm64.tar.gz"; sha256 = "d3997d65adde1af8caa1e288e01aa5625243ff0433571d6d105daddf315dc8ad"; };
+    x86_64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.7/rntocase_0.3.7_linux_amd64.tar.gz"; sha256 = "0274def41aaa7c8081836c52234b35926b76b1c5ec4d7bdfd9d49b55afad0d50"; };
+    aarch64-linux = { url = "https://github.com/arran4/rntocase/releases/download/v0.3.7/rntocase_0.3.7_linux_arm64.tar.gz"; sha256 = "07dfbe8ca787686365af07fb9f301e9075805d05304a51ce70e6ac93c159b81f"; };
   };
 in stdenvNoCC.mkDerivation {
   pname = "rntocase";
-  version = "0.3.6";
+  version = "0.3.7";
   src = if builtins.hasAttr stdenvNoCC.hostPlatform.system assets then fetchurl assets.${stdenvNoCC.hostPlatform.system} else null;
   sourceRoot = ".";
   dontBuild = true;
